@@ -100,6 +100,12 @@ function attendeeWhere(meetupId: string, query: Record<string, unknown>) {
   const attended = query.attended as string | undefined;
   if (attended === 'true') where.attended = true;
   if (attended === 'false') where.attended = false;
+  const member = query.member as string | undefined;
+  if (member === 'true') where.isAssociationMember = true;
+  if (member === 'false') where.isAssociationMember = false;
+  const sponsor = query.sponsor as string | undefined;
+  if (sponsor === 'true') where.isSponsorPartner = true;
+  if (sponsor === 'false') where.isSponsorPartner = false;
   return where;
 }
 

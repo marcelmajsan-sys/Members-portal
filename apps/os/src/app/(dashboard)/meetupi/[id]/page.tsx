@@ -82,6 +82,8 @@ export default function MeetupDetailPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [search, setSearch] = useState('');
+  const [memberFilter, setMemberFilter] = useState<'' | 'true' | 'false'>('');
+  const [sponsorFilter, setSponsorFilter] = useState<'' | 'true' | 'false'>('');
   const [busyId, setBusyId] = useState('');
   const [toast, setToast] = useState('');
 
@@ -92,8 +94,12 @@ export default function MeetupDetailPage() {
   function showToast(m: string) { setToast(m); setTimeout(() => setToast(''), 3500); }
 
   const fetchData = useCallback(async () => {
-    const qs = search.trim() ? `?q=${encodeURIComponent(search.trim())}` : '';
-    const res = await api.get<{ meetup: Meetup; attendees: Attendee[] }>(`/api/os/meetups/${id}/attendees${qs}`);
+    const params = new URLSearchParams();
+    if (search.trim()) params.set('q', search.trim());
+    if (memberFilter) params.set('member', memberFilter);
+    if (sponsorFilter) params.set('sponsor', sponsorFilter);
+    const qs = params.toString();
+    const res = await api.get<{ meetup: Meetup; attendees: Attendee[] }>(`/api/os/meetups/${id}/attendees${qs ? `?${qs}` : ''}`);
     if (res.success && res.data) {
       setMeetup(res.data.meetup);
       setAttendees(res.data.attendees);
@@ -102,7 +108,7 @@ export default function MeetupDetailPage() {
       setLoadError(res.error?.message || 'Greška pri učitavanju meetupa');
     }
     setLoading(false);
-  }, [id, search]);
+  }, [id, search, memberFilter, sponsorFilter]);
 
   useEffect(() => {
     const t = setTimeout(fetchData, search ? 300 : 0);
@@ -189,12 +195,32 @@ export default function MeetupDetailPage() {
 
       {toast && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm text-emerald-700">{toast}</div>}
 
-      <input
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-        placeholder="Pretraži po imenu / emailu / tvrtki..."
-        className="w-full max-w-xs rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-primary"
-      />
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Pretraži po imenu / emailu / tvrtki..."
+          className="w-full max-w-xs rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-primary"
+        />
+        <select
+          value={memberFilter}
+          onChange={(e) => setMemberFilter(e.target.value as '' | 'true' | 'false')}
+          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-primary"
+        >
+          <option value="">Član: svi</option>
+          <option value="true">Član: Da</option>
+          <option value="false">Član: Ne</option>
+        </select>
+        <select
+          value={sponsorFilter}
+          onChange={(e) => setSponsorFilter(e.target.value as '' | 'true' | 'false')}
+          className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-primary"
+        >
+          <option value="">Sponzor: svi</option>
+          <option value="true">Sponzor: Da</option>
+          <option value="false">Sponzor: Ne</option>
+        </select>
+      </div>
 
       {attendees.length === 0 ? (
         <div className="rounded-xl border border-gray-200 bg-white p-12 text-center text-gray-400">
