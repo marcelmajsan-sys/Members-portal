@@ -859,3 +859,41 @@ model PortalAnnouncement {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
+
+// Meetup event (5x godišnje) — zasebno od Conference/ConferenceTicket (manji, neformalni networking eventi)
+model Meetup {
+  id                  String   @id @default(cuid())
+  name                String
+  date                DateTime
+  location            String?
+  // Tekst sponzorskog pitanja za taj event (mijenja se po sponzoru), npr.
+  // "Jeste li klijent ili partner Sales Snapa, Binda ili Modus Infinituma?"
+  sponsorQuestion     String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  attendees MeetupAttendee[]
+}
+
+// Sudionik meetupa — samostalan zapis (NIJE nužno postojeći Member; meetupi okupljaju i vanjske goste)
+model MeetupAttendee {
+  id                   String   @id @default(cuid())
+  meetupId             String
+  firstName            String
+  lastName             String
+  email                String?
+  phone                String?
+  companyInfo          String? // "Info za ponudu ili tvrtka"
+  isAssociationMember  Boolean? // "Jeste li član Udruge?" Da/Ne/prazno
+  isSponsorPartner     Boolean? // odgovor na Meetup.sponsorQuestion
+  statusNote           String? // "Provjera i komentar", npr. "OK", "Poslana ponuda"
+  note                 String? @db.Text // "NAPOMENA"
+  attended             Boolean  @default(false) // "DOŠLI"
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  meetup Meetup @relation(fields: [meetupId], references: [id], onDelete: Cascade)
+
+  @@unique([meetupId, email])
+  @@index([meetupId])
+}

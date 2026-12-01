@@ -15,6 +15,7 @@ apps/api/src/routes/member.routes.ts      — member-scoped portal API (profile 
 apps/api/src/routes/benefit.routes.ts     — /api/os/benefits CRUD + assign + :id/members (admin stranica uklonjena; prikaz vidi "Benefiti" niže)
 apps/api/src/routes/conference.routes.ts  — /api/os/conferences CRUD + tickets pregled/potvrda/filteri + CSV export
 apps/api/src/routes/ticket.routes.ts      — javno GET /api/tickets/:token (QR) + POST /api/os/tickets/:token/checkin
+apps/api/src/routes/meetup.routes.ts      — /api/os/meetups CRUD + sudionici CRUD/import/export (vidi "Meetupi" niže)
 apps/api/src/services/ticket.service.ts   — kvote ulaznica, CRUD + validacije, QR (bwip-js), emailovi
 apps/api/src/routes/notification.routes.ts — list/unread-count/:id read|unread|DELETE/mark-all-read
 apps/api/src/services/notification.service.ts — createNotification + notifyStaff() (svi OWNER/OPERATOR)
@@ -30,6 +31,7 @@ apps/api/src/services/html-fetch.ts       — fetchHtmlRobust(): browser UA + re
 apps/os/src/app/login/page.tsx            — login (logo src="/admin/logo.png")
 apps/os/src/app/(dashboard)/             — sve admin stranice (Next.js App Router)
 apps/os/src/app/(dashboard)/tickets/page.tsx        — admin Ulaznice (tablica, filteri, check-in, postavke konferencije)
+apps/os/src/app/(dashboard)/meetupi/                — admin Meetupi (lista eventa + /[id] sudionici: CRUD, CSV import, XLSX export)
 apps/os/src/app/(dashboard)/visits/page.tsx         — admin Posjete članova (povijest posjeta + je li pokrenuta analiza weba)
 apps/os/src/app/(dashboard)/notifications/page.tsx  — tabbed inbox (Nove prijave/Zatraženi benefiti/Bilješke...)
 apps/os/next.config.ts                    — basePath:'/admin', images.unoptimized
@@ -102,6 +104,9 @@ Aplikacija NE koristi PostgREST/anon ključ — sav pristup ide kroz Prisma kao 
 
 ### Globalna obavijest na portalu (traka za sve članove, studeni 2026.)
 Admin postavlja JEDNU globalnu obavijest koja se prikazuje kao traka na **vrhu portala svim članovima** (model `PortalAnnouncement` — singleton: jedan red, `content` + `isActive`). Admin stranica **`/admin/obavijest`** (nav "Obavijest članovima", ownerOnly): tekst + toggle uključeno/isključeno + pomoćnik "Umetni link" (ubacuje `[tekst](url)` na mjesto pokazivača u textarei) + živi pregled. API: `GET /api/os/announcement` (OWNER/OPERATOR, vraća i neaktivnu za uređivanje), `PUT /api/os/announcement` (OWNER, upsert singletona); član čita `GET /api/member/announcement` (vraća **samo aktivnu**, inače null). Traka na portalu (`apps/portal/src/app/page.tsx`) je **narančasta** (`bg-amber-500`), **centrirana**, smještena **ispod trake s podacima o članstvu** (tip/razina/status…) i renderira tekst preko `renderAnnouncement()` — inline markdown linkovi `[tekst](url)` → sigurni `<a target="_blank">` (samo http(s)/mailto; **bez dangerouslySetInnerHTML**, nema XSS-a). Zatvaranje klikom na **X** gore desno (apsolutno pozicioniran) pamti se u localStorage `dismissedAnnouncement` = `updatedAt` obavijesti → svaka izmjena teksta ponovno prikaže traku i onima koji su ju zatvorili. Obavijest je globalna (nije vezana uz odabrano članstvo/webshop switcher).
+
+### Meetupi (networking eventi, 5x godišnje, studeni 2026.)
+Zaseban feature od Conference/ConferenceTicket (ulaznice za CRO Commerce) — manji, neformalni eventi tijekom godine, po uzoru na postojeći ručni Google Sheet popis sudionika. Modeli `Meetup` (naziv, datum, lokacija, `sponsorQuestion` — tekst sponzorskog pitanja koji se mijenja po eventu/sponzoru) + `MeetupAttendee` (ime/prezime/email/telefon, `companyInfo`, `isAssociationMember`/`isSponsorPartner` kao nullable boolean Da/Ne/prazno, `statusNote`, `note`, `attended`). Sudionik je **samostalan zapis, NIJE nužno postojeći Member** — meetupi okupljaju i vanjske goste/leadove bez učlanjenja. API `/api/os/meetups` (OWNER/OPERATOR): CRUD eventa, CRUD sudionika, `POST /:id/attendees/import` (bulk uvoz — frontend parsira zalijepljeni CSV u istom redoslijedu stupaca kao stari sheet i šalje strukturirane retke; dedup prvo po emailu, a za retke BEZ emaila (čest slučaj) fallback po imenu+prezimenu da ponovni uvoz iste tablice ne duplicira), `GET /:id/attendees/export` (XLSX, isti nazivi stupaca kao izvorni popis). Admin UI `/admin/meetupi` (nav "Meetupi", ownerOnly) — lista eventa s brojem sudionika/došlih; `/admin/meetupi/[id]` — tablica sudionika s inline "Došli" checkboxom, uredi/obriši, uvoz iz CSV-a (paste), Excel export.
 
 ### Benefiti (pogodnosti) — ograničeni prikaz vraćen (srpanj 2026.)
 Admin stranica/nav "Benefiti" ostaje UKLONJENA (upravljanje samo kroz API/skripte), ali se benefiti opet **prikazuju**: portal sekcija "Vaši benefiti" (ispod Safe Shop podataka; bez claim gumba — ispod liste piše "Zatražite svoj benefit na email udruga@ecommerce.hr") + admin kartica "Benefiti" na profilu člana (`MemberBenefits.tsx`, `GET /api/os/members/:id/benefits` → `getMemberPerksById`).

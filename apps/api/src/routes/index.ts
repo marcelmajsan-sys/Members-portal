@@ -26,6 +26,7 @@ import inboundRoutes from './inbound.routes.js';
 import benefitRoutes from './benefit.routes.js';
 import conferenceRoutes from './conference.routes.js';
 import { publicTicketRoutes, osTicketRoutes } from './ticket.routes.js';
+import meetupRoutes from './meetup.routes.js';
 
 export function registerRoutes(app: Express): void {
   // Apply default rate limiter to all routes — osim javnih ruta ulaznica, koje imaju
@@ -61,6 +62,7 @@ export function registerRoutes(app: Express): void {
   app.use('/api/os/calendar-events', calendarEventRoutes);
   app.use('/api/os/benefits', benefitRoutes);
   app.use('/api/os/conferences', conferenceRoutes);
+  app.use('/api/os/meetups', meetupRoutes);
   app.use('/api/os/tickets', osTicketRoutes);
   app.use('/api/tickets', publicTicketRoutes);
   app.use('/api/cron', inboundRoutes);
