@@ -29,6 +29,7 @@ export default function MeetupiPage() {
   const [showModal, setShowModal] = useState(false);
   const [editing, setEditing] = useState<Meetup | null>(null);
   const [toast, setToast] = useState('');
+  const [busyId, setBusyId] = useState('');
 
   function showToast(m: string) { setToast(m); setTimeout(() => setToast(''), 3500); }
 
@@ -44,6 +45,15 @@ export default function MeetupiPage() {
   }, []);
 
   useEffect(() => { fetchMeetups(); }, [fetchMeetups]);
+
+  async function deleteMeetup(m: Meetup) {
+    if (!confirm(`Obrisati meetup „${m.name}" i svih ${m.attendeeCount} sudionika? Ova radnja se ne može poništiti.`)) return;
+    setBusyId(m.id);
+    const res = await api.del(`/api/os/meetups/${m.id}`);
+    if (res.success) { showToast('Meetup obrisan'); fetchMeetups(); }
+    else showToast(res.error?.message || 'Greška pri brisanju');
+    setBusyId('');
+  }
 
   if (loading) {
     return <div className="rounded-xl border border-gray-200 bg-white p-12 text-center text-gray-400">Učitavanje...</div>;
@@ -103,6 +113,13 @@ export default function MeetupiPage() {
                         className="text-xs text-gray-400 hover:text-gray-700"
                       >
                         Uredi
+                      </button>
+                      <button
+                        onClick={() => deleteMeetup(m)}
+                        disabled={busyId === m.id}
+                        className="text-xs text-gray-400 hover:text-red-500 disabled:opacity-50"
+                      >
+                        Obriši
                       </button>
                     </div>
                   </td>
