@@ -66,12 +66,22 @@ export default function MeetupiPage() {
           <h1 className="text-2xl font-bold text-gray-900">Meetupi</h1>
           <p className="mt-1 text-sm text-gray-500">Networking eventi tijekom godine — popis sudionika po eventu</p>
         </div>
-        <button
-          onClick={() => { setEditing(null); setShowModal(true); }}
-          className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-dark"
-        >
-          + Novi meetup
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="https://docs.google.com/document/d/1BaUGeGrXjzKyDpKufGoRie_Pc9ZU0QXNs6OMdDweDjA/edit?tab=t.0#heading=h.uoapw7knacas"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600 transition hover:bg-gray-50"
+          >
+            📄 Google Docs
+          </a>
+          <button
+            onClick={() => { setEditing(null); setShowModal(true); }}
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-dark"
+          >
+            + Novi meetup
+          </button>
+        </div>
       </div>
 
       {toast && <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm text-emerald-700">{toast}</div>}
