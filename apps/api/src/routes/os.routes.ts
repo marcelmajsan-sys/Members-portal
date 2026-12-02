@@ -443,7 +443,9 @@ router.post('/members', requireRole('OWNER'), async (req: AuthRequest, res) => {
           // za ACTIVE članove ga preskaču.
           status: isLead ? 'PENDING' : 'ACTIVE',
           joinedAt: isLead ? null : now,
-          expiresAt: isLead ? null : expiresAt,
+          // FREE članstva ne ističu → bez datuma isteka (uvijek aktivna osim na vlastiti
+          // zahtjev za pauzom/brisanjem). Istek dobivaju samo plaćena (STANDARD/PREMIUM).
+          expiresAt: isLead || tier === 'FREE' ? null : expiresAt,
           ...(isLead && { isLead: true, leadNote: (leadNote as string | undefined)?.trim() || null }),
           ...(hasCertificate !== undefined && { hasCertificate: !!hasCertificate }),
           ...(hasAcademy !== undefined && { hasAcademy: !!hasAcademy }),
@@ -1830,6 +1832,8 @@ router.post('/renewal-check', requireRole('OWNER'), async (_req: AuthRequest, re
     const expiringMembers = await prisma.member.findMany({
       where: {
         status: 'ACTIVE',
+        // FREE članstva ne ističu → bez podsjetnika za obnovu
+        memberTier: { not: 'FREE' },
         expiresAt: {
           gte: startOfToday,
           lte: thirtyDaysFromNow,
@@ -1859,6 +1863,8 @@ router.post('/renewal-check', requireRole('OWNER'), async (_req: AuthRequest, re
     const expiredResult = await prisma.member.updateMany({
       where: {
         status: 'ACTIVE',
+        // FREE članstva ne ističu → nikad EXPIRED
+        memberTier: { not: 'FREE' },
         expiresAt: { lt: startOfToday },
       },
       data: { status: 'EXPIRED' },

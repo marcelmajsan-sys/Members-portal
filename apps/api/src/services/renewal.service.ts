@@ -34,8 +34,14 @@ async function checkExpiringMembers(stats: RenewalStats): Promise<void> {
   const startOfToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const in30 = new Date(now.getTime() + 30 * DAY);
 
+  // FREE članstva ne ističu (uvijek aktivna osim na vlastiti zahtjev za pauzom/brisanjem)
+  // → preskaču podsjetnike za obnovu.
   const expiring = await prisma.member.findMany({
-    where: { status: 'ACTIVE', expiresAt: { gte: startOfToday, lte: in30 } },
+    where: {
+      status: 'ACTIVE',
+      memberTier: { not: 'FREE' },
+      expiresAt: { gte: startOfToday, lte: in30 },
+    },
     include: { user: true, company: true },
   });
   stats.expiringFound = expiring.length;
@@ -70,8 +76,9 @@ async function checkExpiringMembers(stats: RenewalStats): Promise<void> {
 async function expireOverdueMembers(stats: RenewalStats): Promise<void> {
   const now = new Date();
   const startOfToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  // FREE članstva ne ističu — nikad se ne prebacuju u EXPIRED.
   const overdue = await prisma.member.findMany({
-    where: { status: 'ACTIVE', expiresAt: { lt: startOfToday } },
+    where: { status: 'ACTIVE', memberTier: { not: 'FREE' }, expiresAt: { lt: startOfToday } },
     include: { user: true },
   });
 
