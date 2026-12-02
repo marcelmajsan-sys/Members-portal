@@ -1,10 +1,24 @@
 import { Router } from 'express';
-import { successResponse } from '../utils/api-response.js';
+import type { Request, Response } from 'express';
+import { successResponse, errorResponse } from '../utils/api-response.js';
 import { prisma } from '@ecommerce-hr/db';
 import { sendEmail } from '@ecommerce-hr/email';
 import { logger } from '../utils/logger.js';
+import { createPublicLead, getPublicMemberProfiles } from '../services/member.service.js';
 
 const router = Router();
+
+// Shared-secret gate za javni web intake (ecommerce.hr). Fail closed: bez postavljenog
+// ECOMMERCE_WEB_SECRET env-a endpoint odbija sve. Web (Next.js) šalje tajnu server-side
+// u headeru `x-ecommerce-secret` (nikad ne dolazi u preglednik).
+function hasWebSecret(req: Request, res: Response): boolean {
+  const secret = process.env.ECOMMERCE_WEB_SECRET;
+  if (!secret || req.headers['x-ecommerce-secret'] !== secret) {
+    errorResponse(res, 'UNAUTHORIZED', 'Invalid secret', 401);
+    return false;
+  }
+  return true;
+}
 
 // GET /health
 router.get('/health', (_req, res) => {
@@ -39,6 +53,47 @@ router.post('/contact', async (req, res) => {
   successResponse(res, {
     message: 'Contact form submitted successfully',
   });
+});
+
+// POST /public/membership-request — prijava za članstvo s javnog weba (ecommerce.hr).
+// Kreira LEAD (isLead=true) tagiran po tipu članstva + obavijest "Novi lead" staffu.
+// Idempotentno: ponovna prijava istog emaila+webshopa ne duplicira (created=false).
+router.post('/public/membership-request', async (req, res) => {
+  if (!hasWebSecret(req, res)) return;
+
+  const { firstName, lastName, email, companyName, website, memberType, leadNote, source } = req.body ?? {};
+
+  if (typeof firstName !== 'string' || !firstName.trim() || typeof email !== 'string' || !email.trim()) {
+    errorResponse(res, 'VALIDATION', 'Ime i email su obavezni', 400);
+    return;
+  }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) {
+    errorResponse(res, 'VALIDATION', 'Neispravna email adresa', 400);
+    return;
+  }
+
+  try {
+    const { member, created } = await createPublicLead({
+      firstName, lastName, email, companyName, website, memberType, leadNote, source,
+    });
+    logger.info({ memberId: member.id, created, source }, 'Public membership-request lead');
+    successResponse(res, { id: member.id, created }, created ? 201 : 200);
+  } catch (err) {
+    logger.error(err, 'Failed to create public membership lead');
+    errorResponse(res, 'INTERNAL_ERROR', 'Trenutno ne možemo zaprimiti prijavu. Pokušajte kasnije.', 500);
+  }
+});
+
+// GET /public/members — aktivni članski profili za javni web (katalog članova).
+router.get('/public/members', async (req, res) => {
+  if (!hasWebSecret(req, res)) return;
+  try {
+    const members = await getPublicMemberProfiles();
+    successResponse(res, { members, total: members.length });
+  } catch (err) {
+    logger.error(err, 'Failed to list public members');
+    errorResponse(res, 'INTERNAL_ERROR', 'Greška pri dohvaćanju članova', 500);
+  }
 });
 
 // GET /public/renew-response — member clicks "Da" or "Ne" from renewal email

@@ -1,5 +1,8 @@
+import crypto from 'node:crypto';
 import { prisma, Prisma, type Member, type MemberType, type MemberStatus, type MemberTier } from '@ecommerce-hr/db';
 import { getMembershipPrice, getMembershipBenefits, isTierAvailable } from '../config/membership.js';
+import { hashPassword } from './auth.service.js';
+import { notifyStaff } from './notification.service.js';
 
 export async function getMemberByUserId(userId: string, memberId?: string): Promise<Member | null> {
   return prisma.member.findFirst({
@@ -932,6 +935,125 @@ export async function adminUpdateMemberProfile(
       payments: { orderBy: { createdAt: 'desc' }, take: 10 },
     },
   });
+}
+
+// ─── Javni web intake (ecommerce.hr) ─────────────────────────────────────────
+// Prijava za članstvo s javnog weba postaje LEAD (isLead=true, status=PENDING,
+// bez joinedAt/expiresAt) — renewal cron i automatizacije za ACTIVE članove ga
+// preskaču, isto kao ručno dodan lead preko /admin/leads. Aditivno; dijeli logiku
+// kreiranja leada s os.routes POST /members, ali bez admin-specifičnih polja.
+const PUBLIC_MEMBER_TYPES: readonly MemberType[] = ['WEB_TRADER', 'SERVICE_PROVIDER', 'PHYSICAL'];
+
+const normWebsite = (w: string | null | undefined) =>
+  (w || '').trim().toLowerCase().replace(/\/+$/, '');
+
+export interface PublicLeadInput {
+  firstName: string;
+  lastName?: string;
+  email: string;
+  companyName?: string;
+  website?: string;
+  memberType?: string;
+  leadNote?: string;
+  source?: string;
+}
+
+export async function createPublicLead(input: PublicLeadInput): Promise<{ member: Member; created: boolean }> {
+  const email = input.email.trim().toLowerCase();
+  const firstName = input.firstName.trim();
+  const lastName = (input.lastName ?? '').trim();
+  const companyName = (input.companyName ?? '').trim();
+  const website = (input.website ?? '').trim();
+  const memberType: MemberType = PUBLIC_MEMBER_TYPES.includes(input.memberType as MemberType)
+    ? (input.memberType as MemberType)
+    : 'PHYSICAL';
+  const leadNote = (input.leadNote ?? '').trim() || null;
+
+  // Isti email = isti korisnik (reuse). Idempotencija: ako taj korisnik već ima
+  // članstvo ILI lead s istim webshopom, ne dupliciramo — vrati postojeći zapis.
+  const existingUser = await prisma.user.findUnique({
+    where: { email },
+    include: { members: { select: { id: true, website: true } } },
+  });
+  if (existingUser) {
+    const dup = existingUser.members.find((m) => normWebsite(m.website) === normWebsite(website));
+    if (dup) {
+      const member = await prisma.member.findUniqueOrThrow({
+        where: { id: dup.id },
+        include: { user: true, company: true },
+      });
+      return { member, created: false };
+    }
+  }
+
+  // Random neupotrebljiva lozinka — pristup se dobiva tek kroz invite/reset flow.
+  const passwordHash = await hashPassword(crypto.randomBytes(32).toString('base64url'));
+  // Web intake nema OIB — generiramo placeholder (11 znamenki, Company.oib je @unique Char(11)).
+  const placeholderOib = Array.from({ length: 11 }, () => crypto.randomInt(0, 10)).join('');
+
+  const member = await prisma.$transaction(async (tx) => {
+    // Postojećem korisniku NE diramo ime/role/lozinku (može biti postojeći član/staff).
+    const user = existingUser
+      ? existingUser
+      : await tx.user.create({ data: { email, passwordHash, firstName, lastName, role: 'MEMBER' } });
+
+    const company = await tx.company.create({
+      data: { name: companyName, oib: placeholderOib, address: '', city: '', zip: '', website: website || null },
+    });
+
+    return tx.member.create({
+      data: {
+        userId: user.id,
+        companyId: company.id,
+        website: website || null,
+        memberType,
+        memberTier: 'FREE',
+        status: 'PENDING',
+        isLead: true,
+        leadNote,
+      },
+      include: { user: true, company: true },
+    });
+  });
+
+  // Inbox obavijest (await — serverless freeze nakon odgovora); ne ruši kreiranje.
+  try {
+    await notifyStaff({
+      type: 'INFO',
+      title: 'Novi lead',
+      message: `${member.user.firstName} ${member.user.lastName}${member.company?.name ? ` (${member.company.name})` : ''} — prijava za članstvo s weba.`,
+      actionUrl: `/leads/${member.id}`,
+    });
+  } catch { /* ne ruši kreiranje leada */ }
+
+  return { member, created: true };
+}
+
+// Aktivni članski profili za javni web (ecommerce.hr /članovi). Samo javni podaci;
+// leadovi i neaktivna članstva su isključena. logoUrl/description dolaze u koraku 2.
+export async function getPublicMemberProfiles(): Promise<Array<{
+  id: string;
+  companyName: string;
+  website: string | null;
+  city: string | null;
+  memberType: MemberType;
+  memberTier: MemberTier;
+}>> {
+  const members = await prisma.member.findMany({
+    where: { isLead: false, status: 'ACTIVE' },
+    orderBy: { createdAt: 'asc' },
+    include: { company: { select: { name: true, website: true, city: true } } },
+  });
+  return members
+    .map((m) => ({
+      id: m.id,
+      companyName: m.company?.name?.trim() ?? '',
+      website: (m.website?.trim() || m.company?.website?.trim()) || null,
+      city: m.company?.city?.trim() || null,
+      memberType: m.memberType,
+      memberTier: m.memberTier,
+    }))
+    .filter((m) => m.companyName.length > 0);
 }
 
 export async function checkMemberExpiry(memberId: string): Promise<boolean> {
