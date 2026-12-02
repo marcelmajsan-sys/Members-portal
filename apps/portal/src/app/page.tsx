@@ -610,8 +610,8 @@ export default function PortalHome() {
               </Rubrika>
             )}
 
-            {/* Osobe za ulaznice (konferencija) */}
-            {ticketConf && (
+            {/* Osobe za ulaznice (konferencija) — skriveno za FREE članove */}
+            {profile.memberTier !== 'FREE' && ticketConf && (
               <TicketsSection
                 data={ticketConf}
                 tickets={tickets}
@@ -620,8 +620,8 @@ export default function PortalHome() {
               />
             )}
 
-            {/* Rubrika: Stručna analiza (AI) — Web trgovci: webshop; Nuditelji: online prisutnost */}
-            {(profile.memberType === 'WEB_TRADER' || profile.memberType === 'SERVICE_PROVIDER') && (
+            {/* Rubrika: Stručna analiza (AI) — Web trgovci: webshop; Nuditelji: online prisutnost. Skriveno za FREE članove */}
+            {profile.memberTier !== 'FREE' && (profile.memberType === 'WEB_TRADER' || profile.memberType === 'SERVICE_PROVIDER') && (
             <Rubrika
               title={profile.memberType === 'SERVICE_PROVIDER' ? 'Stručna analiza online prisutnosti' : 'Stručna analiza webshopa'}
               icon="📊"
