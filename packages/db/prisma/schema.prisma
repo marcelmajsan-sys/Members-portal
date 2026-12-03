@@ -170,6 +170,11 @@ model Member {
   // Webshop ovog članstva — ista tvrtka može imati više webshopova (po jedno članstvo za svaki).
   // Prikaz/analiza koriste member.website ?? company.website.
   website      String?
+  // Javni profil na ecommerce.hr (katalog članova, prosinac 2026.) — scrapano s website-a
+  // člana (og:image/favicon za logoUrl, meta description za description). Samo WEB_TRADER/
+  // SERVICE_PROVIDER (PHYSICAL nema javni profil). Null dok se ne popuni/ne uspije scrape.
+  logoUrl      String?
+  description  String?
   joinedAt     DateTime?
   expiresAt    DateTime?
   lastLoginAt  DateTime?

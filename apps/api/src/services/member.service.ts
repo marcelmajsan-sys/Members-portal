@@ -1038,9 +1038,12 @@ export async function getPublicMemberProfiles(): Promise<Array<{
   city: string | null;
   memberType: MemberType;
   memberTier: MemberTier;
+  logoUrl: string | null;
+  description: string | null;
 }>> {
+  // PHYSICAL (fizički članovi) su pojedinci, ne tvrtke — izostavljeni iz javnog kataloga tvrtki.
   const members = await prisma.member.findMany({
-    where: { isLead: false, status: 'ACTIVE' },
+    where: { isLead: false, status: 'ACTIVE', memberType: { in: ['WEB_TRADER', 'SERVICE_PROVIDER'] } },
     orderBy: { createdAt: 'asc' },
     include: { company: { select: { name: true, website: true, city: true } } },
   });
@@ -1052,6 +1055,8 @@ export async function getPublicMemberProfiles(): Promise<Array<{
       city: m.company?.city?.trim() || null,
       memberType: m.memberType,
       memberTier: m.memberTier,
+      logoUrl: m.logoUrl?.trim() || null,
+      description: m.description?.trim() || null,
     }))
     .filter((m) => m.companyName.length > 0);
 }
