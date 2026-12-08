@@ -620,6 +620,25 @@ export default function PortalHome() {
               />
             )}
 
+            {/* Rubrika: Safe Shop — vidljivo svim web trgovcima */}
+            {profile.memberType === 'WEB_TRADER' && (
+              <Rubrika title="Safe Shop" icon="🛡️" accent="emerald">
+                <p className="text-sm leading-relaxed text-gray-600">
+                  Pokažite kupcima da vam mogu vjerovati i prikažite Safe Shop oznaku povjerenja na svom
+                  webshopu! Svi certificirani webshopovi imaju mogućnost automatskog prikupljanja recenzija
+                  svojih kupaca. Safe shop certifikacija je besplatna za sve punopravne članove.{' '}
+                  <a
+                    href="https://docs.google.com/document/d/1CsNfNtlTKOCqF5cpBUqvdxxlNC4_QZysEPh8PwxSJj0/edit?tab=t.0"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-medium text-primary underline hover:no-underline"
+                  >
+                    Preuzmi Safe Shop upute za korištenje ovdje.
+                  </a>
+                </p>
+              </Rubrika>
+            )}
+
             {/* Rubrika: Stručna analiza (AI) — Web trgovci: webshop; Nuditelji: online prisutnost. Skriveno za FREE članove */}
             {profile.memberTier !== 'FREE' && (profile.memberType === 'WEB_TRADER' || profile.memberType === 'SERVICE_PROVIDER') && (
             <Rubrika

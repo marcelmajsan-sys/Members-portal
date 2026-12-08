@@ -20,6 +20,24 @@ export function looksLikeChallenge(html: string): boolean {
   );
 }
 
+// CSR aplikacije bez SSR-a (React/Angular/Ionic) vraćaju 200 + puni <head>, ali <body> je
+// samo prazna "shell" ljuska (npr. <div id="root"></div>) — stvaran sadržaj se renderira
+// tek u pregledniku izvršavanjem JS-a. Takav odgovor izgleda "uspješno" (nije prazan, nije
+// challenge stranica), ali AI certifikacija iz njega ne vidi ništa pa sprema lažni 0/10
+// (npr. monaonline.com). Tretiramo ga kao neuspjeh da padnemo na reader proxy (koji
+// stranicu renderira prije vraćanja sadržaja).
+export function looksLikeEmptySpaShell(html: string): boolean {
+  if (html.length > 20000) return false; // SSR/pre-renderirane stranice su tipično puno veće
+  const visibleText = html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return visibleText.length < 200;
+}
+
 async function fetchDirect(url: string, timeoutMs: number): Promise<string> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -76,10 +94,12 @@ async function fetchViaReader(url: string, timeoutMs: number): Promise<string> {
   }
 }
 
-// Direktan dohvat (brz); ako vrati prazno (timeout / blokada datacenter IP-a / challenge),
-// padni na reader proxy. Vraća prazan string kad ni jedan put ne uspije.
+// Direktan dohvat (brz); ako vrati prazno (timeout / blokada datacenter IP-a / challenge)
+// ili praznu CSR shell ljusku (bez stvarnog sadržaja), padni na reader proxy koji stranicu
+// renderira. Ako i reader proxy padne, vrati makar direktni rezultat (bolje nešto nego ništa).
 export async function fetchHtmlRobust(url: string, timeoutMs = 12000): Promise<string> {
   const direct = await fetchDirect(url, timeoutMs);
-  if (direct) return direct;
-  return fetchViaReader(url, 30000);
+  if (direct && !looksLikeEmptySpaShell(direct)) return direct;
+  const viaReader = await fetchViaReader(url, 30000);
+  return viaReader || direct;
 }
