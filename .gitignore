@@ -39,3 +39,4 @@ coverage/
 
 # Vercel API bundle (generated)
 apps/api/src/app.bundled.mjs
+.env*

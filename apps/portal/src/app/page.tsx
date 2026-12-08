@@ -982,9 +982,10 @@ export default function PortalHome() {
               </span>
               <h2 className="mt-3 text-base font-bold text-primary">eCommerce Akademija</h2>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-gray-700">
-                Mentorski program u 8 praktičnih modula koji vode stručnjaci iz prakse — od strategije i
-                razvoja webshopa, SEO-a i CRO-a, psihologije prodaje i digitalnog marketinga, do analitike,
-                korisničkog iskustva i pravne usklađenosti. Nastava je dva puta tjedno navečer, uživo u
+                Mentorski program u 9 praktičnih modula koji vode stručnjaci iz prakse — krećemo s uvodom u
+                AI za eCommerce, od strategije i razvoja webshopa, SEO-a i CRO-a, psihologije prodaje i
+                digitalnog marketinga, do analitike, korisničkog iskustva i pravne usklađenosti. Nastava je
+                dva puta tjedno navečer, uživo u
                 Zagrebu ili online. Polaznici koji polože sve ispite dobivaju certifikat{' '}
                 <strong>eCommerce Specialist</strong> — od 2017. certificirano je više od 300 stručnjaka.
               </p>

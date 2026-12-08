@@ -70,26 +70,31 @@ async function checkExpiringMembers(stats: RenewalStats): Promise<void> {
   }
 }
 
-// Članovi kojima je članstvo prošlo → status EXPIRED + obavijest.
-// Istek se računa NAKON isteka cijelog dana (na sam dan isteka član je još ACTIVE
-// i dobiva podsjetnik "ističe danas"; EXPIRED postaje idući dan).
+// Članovi kojima je članstvo prošlo → odmah se prebacuju na besplatnu (LITE) razinu
+// + obavijest. Istek se računa NAKON isteka cijelog dana (na sam dan isteka član je
+// još ACTIVE i dobiva podsjetnik "ističe danas"; prebacivanje na FREE ide idući dan).
 async function expireOverdueMembers(stats: RenewalStats): Promise<void> {
   const now = new Date();
   const startOfToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  // FREE članstva ne ističu — nikad se ne prebacuju u EXPIRED.
+  // FREE članstva ne ističu — nikad se ne prebacuju ovdje (već su na krajnjoj razini).
   const overdue = await prisma.member.findMany({
     where: { status: 'ACTIVE', memberTier: { not: 'FREE' }, expiresAt: { lt: startOfToday } },
     include: { user: true },
   });
 
   for (const m of overdue) {
-    await prisma.member.update({ where: { id: m.id }, data: { status: 'EXPIRED' } });
+    // Istek plaćenog članstva ne zaključava člana (status ostaje ACTIVE) — samo ga
+    // vraća na besplatnu (LITE) razinu bez daljnjeg isteka, dok ne obnovi plaćenu razinu.
+    await prisma.member.update({
+      where: { id: m.id },
+      data: { status: 'ACTIVE', memberTier: 'FREE', expiresAt: null },
+    });
     await prisma.notification.create({
       data: {
         userId: m.userId,
         type: 'WARNING',
         title: 'Članarina je istekla',
-        message: 'Vaša članarina je istekla. Molimo obnovite članstvo za nastavak korištenja usluga.',
+        message: 'Vaša članarina je istekla te ste prebačeni na besplatno (LITE) članstvo. Molimo obnovite članstvo za pristup svim pogodnostima.',
         actionUrl: '/membership/renew',
       },
     });

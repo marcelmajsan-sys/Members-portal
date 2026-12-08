@@ -14,7 +14,7 @@ interface Notification {
   createdAt: string;
 }
 
-type NotifType = 'task' | 'member' | 'claim' | 'renewal' | 'note' | 'other';
+type NotifType = 'task' | 'member' | 'claim' | 'renewal' | 'note' | 'lead' | 'other';
 type Tab = NotifType | 'all';
 
 const TYPE_META: Record<NotifType, { label: string; icon: string; dot: string; badge: string; border: string }> = {
@@ -23,6 +23,7 @@ const TYPE_META: Record<NotifType, { label: string; icon: string; dot: string; b
   claim:   { label: 'Zatražene ulaznice', icon: '🎫', dot: 'bg-purple-100 text-purple-600', badge: 'bg-purple-100 text-purple-700', border: 'border-l-purple-500' },
   renewal: { label: 'Članarine',     icon: '↻',  dot: 'bg-amber-100 text-amber-600', badge: 'bg-amber-100 text-amber-700',  border: 'border-l-amber-500' },
   note:    { label: 'Bilješke',      icon: '📝', dot: 'bg-teal-100 text-teal-600',   badge: 'bg-teal-100 text-teal-700',    border: 'border-l-teal-500' },
+  lead:    { label: 'Novi leadovi',  icon: '✉️', dot: 'bg-pink-100 text-pink-600',   badge: 'bg-pink-100 text-pink-700',    border: 'border-l-pink-500' },
   other:   { label: 'Ostalo',        icon: '•',  dot: 'bg-gray-100 text-gray-500',   badge: 'bg-gray-100 text-gray-600',    border: 'border-l-gray-400' },
 };
 
@@ -33,11 +34,13 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'claim',   label: 'Zatražene ulaznice' },
   { id: 'renewal', label: 'Članarine' },
   { id: 'note',    label: 'Bilješke' },
+  { id: 'lead',    label: 'Novi leadovi' },
 ];
 
 function getNotifType(n: Notification): NotifType {
   const t = n.title.toLowerCase();
   if (n.title === 'Zatražen benefit' || n.title === 'Zatražena dodatna ulaznica') return 'claim';
+  if (n.title === 'Novi lead') return 'lead';
   if (n.title === 'Novi član' || n.title === 'Nova prijava') return 'member';
   if (n.title === 'Nova bilješka za člana') return 'note';
   if (t.includes('zadat')) return 'task';

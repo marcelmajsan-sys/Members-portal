@@ -1859,33 +1859,27 @@ router.post('/renewal-check', requireRole('OWNER'), async (_req: AuthRequest, re
       processed++;
     }
 
-    // Mark expired members (tek nakon što prođe cijeli dan isteka)
-    const expiredResult = await prisma.member.updateMany({
+    // Pronađi istekle (tek nakon što prođe cijeli dan isteka) i prebaci ih na
+    // besplatnu (LITE) razinu — status ostaje ACTIVE, samo bez benefita plaćene razine.
+    const overdueMembers = await prisma.member.findMany({
       where: {
         status: 'ACTIVE',
-        // FREE članstva ne ističu → nikad EXPIRED
+        // FREE članstva ne ističu → nikad se ne prebacuju ovdje
         memberTier: { not: 'FREE' },
         expiresAt: { lt: startOfToday },
       },
-      data: { status: 'EXPIRED' },
+      select: { id: true, userId: true },
     });
 
-    // Emit expired event for each newly expired member
-    if (expiredResult.count > 0) {
-      const newlyExpired = await prisma.member.findMany({
-        where: {
-          status: 'EXPIRED',
-          expiresAt: { lt: now },
-          updatedAt: { gte: new Date(now.getTime() - 5000) },
-        },
-        select: { id: true, userId: true },
+    for (const m of overdueMembers) {
+      await prisma.member.update({
+        where: { id: m.id },
+        data: { status: 'ACTIVE', memberTier: 'FREE', expiresAt: null },
       });
-      for (const m of newlyExpired) {
-        await emitEvent('member.expired', { memberId: m.id, userId: m.userId });
-      }
+      await emitEvent('member.expired', { memberId: m.id, userId: m.userId });
     }
 
-    successResponse(res, { processed, expired: expiredResult.count });
+    successResponse(res, { processed, expired: overdueMembers.length });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Greška pri provjeri obnova';
     errorResponse(res, 'ERROR', message, 500);
