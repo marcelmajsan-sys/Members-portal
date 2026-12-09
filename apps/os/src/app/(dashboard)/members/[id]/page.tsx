@@ -872,6 +872,7 @@ export default function MemberDetailPage() {
                   <textarea value={editForm.personalNote} onChange={e => setEditForm(f => ({ ...f, personalNote: e.target.value }))} rows={2} placeholder="Interna napomena o ovoj kontakt osobi" className="w-full rounded-lg border px-3 py-2 text-sm" />
                 </div>
               </div>
+              {editForm.memberType !== 'PHYSICAL' && (
               <div>
                 <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Podaci o firmi</p>
                 <div className="grid grid-cols-2 gap-3">
@@ -935,6 +936,7 @@ export default function MemberDetailPage() {
                   );
                 })()}
               </div>
+              )}
               <div>
                 <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Članstvo</p>
                 <div>
