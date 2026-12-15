@@ -36,7 +36,7 @@ function parseMemberFilters(query: Record<string, unknown>): MemberFilters {
   const validCerts = ['HAS_CERT', 'NO_CERT', 'HAS_ACADEMY'];
   const validTypes = ['WEB_TRADER', 'SERVICE_PROVIDER', 'PHYSICAL'];
 
-  const tier = query.tier as MemberTier | undefined;
+  const tierParam = query.tier as string | undefined;
   const statusParam = query.status as string | undefined;
   const certificateParam = query.certificate as string | undefined;
   const typeParam = query.type as string | undefined;
@@ -48,7 +48,13 @@ function parseMemberFilters(query: Record<string, unknown>): MemberFilters {
   if (companyIdParam) filters.companyId = companyIdParam;
   // ?isLead=true → lista leadova (stranica /admin/leads); bez toga samo članovi
   if (query.isLead === 'true') filters.isLead = true;
-  if (tier && ['FREE', 'STANDARD', 'PREMIUM'].includes(tier)) filters.tier = tier;
+  // Support comma-separated tier values: ?tier=STANDARD,PREMIUM
+  if (tierParam) {
+    const validTiers = ['FREE', 'STANDARD', 'PREMIUM'];
+    const tiers = tierParam.split(',').filter(t => validTiers.includes(t)) as MemberTier[];
+    if (tiers.length === 1) filters.tier = tiers[0];
+    else if (tiers.length > 1) filters.tier = tiers;
+  }
 
   // Expiring soon filter: ?expiring=30 (days)
   if (expiringParam) {

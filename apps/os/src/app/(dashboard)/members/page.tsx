@@ -130,7 +130,11 @@ export default function MembersPage() {
     return searchParams.get('status') || '';
   });
   const [extra, setExtra] = useState<string>('');
-  const [tier, setTier] = useState<string>(() => searchParams.get('tier') || ''); // '' | FREE | STANDARD | PREMIUM
+  // Razina članstva — višestruki odabir (npr. STANDARD + PREMIUM). URL: ?tier=STANDARD,PREMIUM
+  const [tiers, setTiers] = useState<string[]>(() => {
+    const t = searchParams.get('tier');
+    return t ? t.split(',').filter(Boolean) : [];
+  });
   const [autoPaused, setAutoPaused] = useState<boolean>(false); // samo članovi s isključenim automatizacijama
   const [expiring, setExpiring] = useState<boolean>(() => legacyFilter === 'expiring_soon');
   const [expiryMonth, setExpiryMonth] = useState<string>(() => searchParams.get('expiryMonth') || '');
@@ -239,12 +243,12 @@ export default function MembersPage() {
   }, []);
 
   useEffect(() => {
-    fetchMembers(page, type, status, extra, expiring, expiryMonth, companyId, tier, autoPaused, sort);
+    fetchMembers(page, type, status, extra, expiring, expiryMonth, companyId, tiers.join(','), autoPaused, sort);
     // Osvježi i brojke uz svako učitavanje liste (npr. nakon promjene zastavica na profilu).
     refreshCounts();
     // Odabir vrijedi za trenutni prikaz — očisti ga pri promjeni stranice/filtera
     setSelected(new Set());
-  }, [page, type, status, extra, tier, autoPaused, expiring, expiryMonth, companyId, sort, fetchMembers, refreshCounts]);
+  }, [page, type, status, extra, tiers, autoPaused, expiring, expiryMonth, companyId, sort, fetchMembers, refreshCounts]);
 
   // Osvježi brojke kad se korisnik vrati na karticu (npr. back nakon uređivanja profila).
   useEffect(() => {
@@ -270,7 +274,7 @@ export default function MembersPage() {
     setPage(1);
   }
   function toggleTier(v: string) {
-    setTier((t) => (t === v ? '' : v));
+    setTiers((prev) => (prev.includes(v) ? prev.filter((x) => x !== v) : [...prev, v]));
     setPage(1);
   }
   function toggleAutoPaused() {
@@ -315,7 +319,7 @@ export default function MembersPage() {
     if (res.success) {
       setShowAddModal(false);
       setAddForm(emptyAddForm);
-      fetchMembers(page, type, status, extra, expiring, expiryMonth, companyId, tier, autoPaused, sort);
+      fetchMembers(page, type, status, extra, expiring, expiryMonth, companyId, tiers.join(','), autoPaused, sort);
       refreshCounts();
     } else {
       setAddError(res.error?.message || 'Greška pri dodavanju');
@@ -391,7 +395,7 @@ export default function MembersPage() {
               if (companyId) p.set('companyId', companyId);
               if (type && type !== 'all') p.set('type', type);
               if (status) p.set('status', status);
-              if (tier) p.set('tier', tier);
+              if (tiers.length) p.set('tier', tiers.join(','));
               if (autoPaused) p.set('automationsPaused', 'true');
               if (sort) p.set('sort', sort);
               if (expiring) p.set('expiring', '30');
@@ -498,7 +502,7 @@ export default function MembersPage() {
           { value: 'STANDARD', label: 'Standard' },
           { value: 'PREMIUM', label: 'Premium' },
         ].map((o) => {
-          const isActive = tier === o.value;
+          const isActive = tiers.includes(o.value);
           return (
             <button
               key={o.value}

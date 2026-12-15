@@ -37,7 +37,7 @@ export async function recordMemberVisit(memberId: string, windowMinutes = 30): P
 }
 
 export type MemberFilters = {
-  tier?: MemberTier;
+  tier?: MemberTier | MemberTier[];
   type?: MemberType | MemberType[];
   status?: MemberStatus | MemberStatus[];
   certificate?: string | string[];
@@ -62,7 +62,9 @@ export function buildMemberWhere(filters?: MemberFilters): Record<string, unknow
   // Leadovi su odvojeni od članova — bez eksplicitnog isLead=true lista vraća samo članove
   const where: Record<string, unknown> = { isLead: filters?.isLead ?? false };
   if (filters?.companyId) where.companyId = filters.companyId;
-  if (filters?.tier) where.memberTier = filters.tier;
+  if (filters?.tier) {
+    where.memberTier = Array.isArray(filters.tier) ? { in: filters.tier } : filters.tier;
+  }
   if (filters?.type) {
     if (Array.isArray(filters.type)) {
       where.memberType = { in: filters.type };
