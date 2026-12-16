@@ -753,14 +753,30 @@ export default function DashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
-        <a
-          href="https://docs.google.com/spreadsheets/d/1eJ-nV2h-zre9OrCaMrvxeHvXWXUMlssFb_DP4wyoS60/edit?gid=0#gid=0"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-dark"
-        >
-          📅 Plan aktivnosti 2027
-        </a>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="/media-kit/2027-eCommerce-Magazin-media-kit.pdf"
+            download
+            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+          >
+            📄 Media kit (HR)
+          </a>
+          <a
+            href="/media-kit/eCommerce-Magazin_Media-Kit-English-2027.pdf"
+            download
+            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+          >
+            📄 Media kit (EN)
+          </a>
+          <a
+            href="https://docs.google.com/spreadsheets/d/1eJ-nV2h-zre9OrCaMrvxeHvXWXUMlssFb_DP4wyoS60/edit?gid=0#gid=0"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition hover:bg-accent-dark"
+          >
+            📅 Plan aktivnosti 2027
+          </a>
+        </div>
       </div>
 
       {/* Stats row */}
