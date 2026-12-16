@@ -463,24 +463,48 @@ export default function PortalHome() {
           )
         ) : (
           <>
-            {/* Pregled članstva — stalno vidljiva traka (ključni podaci na prvu) */}
-            <section className="rounded-xl bg-primary px-5 py-4 text-white">
-              <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-                <StripItem label="Tip članstva" value={TYPE_LABELS[profile.memberType] || profile.memberType} />
-                <StripItem label="Razina" value={TIER_LABELS[profile.memberTier] || profile.memberTier} />
-                <div>
-                  <p className="text-[11px] uppercase tracking-wide text-white/70">Status</p>
-                  <span className={`mt-0.5 inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_STYLES[profile.status] || 'bg-gray-100 text-gray-600'}`}>
-                    {STATUS_LABELS[profile.status] || profile.status}
-                  </span>
+            {/* Pregled članstva — stalno vidljiva traka (ključni podaci na prvu) + member bedž */}
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-stretch">
+              <section className="flex-1 rounded-xl bg-primary px-5 py-4 text-white">
+                <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
+                  <StripItem label="Tip članstva" value={TYPE_LABELS[profile.memberType] || profile.memberType} />
+                  <StripItem label="Razina" value={TIER_LABELS[profile.memberTier] || profile.memberTier} />
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wide text-white/70">Status</p>
+                    <span className={`mt-0.5 inline-block rounded-full px-2.5 py-0.5 text-xs font-bold ${STATUS_STYLES[profile.status] || 'bg-gray-100 text-gray-600'}`}>
+                      {STATUS_LABELS[profile.status] || profile.status}
+                    </span>
+                  </div>
+                  <div className="hidden flex-1 sm:block" />
+                  <StripItem label="Član od" value={fmtDate(profile.joinedAt)} />
+                  <StripItem label="Vrijedi do" value={fmtDate(profile.expiresAt)} />
+                  {profile.memberNumber && <StripItem label="Članski broj" value={profile.memberNumber} />}
+                  <StripItem label="Certifikat" value={profile.hasCertificate ? 'Da' : '—'} />
                 </div>
-                <div className="hidden flex-1 sm:block" />
-                <StripItem label="Član od" value={fmtDate(profile.joinedAt)} />
-                <StripItem label="Vrijedi do" value={fmtDate(profile.expiresAt)} />
-                {profile.memberNumber && <StripItem label="Članski broj" value={profile.memberNumber} />}
-                <StripItem label="Certifikat" value={profile.hasCertificate ? 'Da' : '—'} />
-              </div>
-            </section>
+              </section>
+
+              {/* Member bedž za prikaz na webu člana — svi punopravni članovi (Premium dobiva zlatni) */}
+              {profile.memberTier !== 'FREE' && (() => {
+                const isPremium = profile.memberTier === 'PREMIUM';
+                const badgeSrc = isPremium ? '/premium-member-badge.png' : '/member-badge.png';
+                const badgeAlt = isPremium ? 'eCommerce Hrvatska Premium Member' : 'eCommerce Hrvatska Member';
+                const fileName = isPremium
+                  ? 'eCommerce-Hrvatska-Premium-Member-badge.png'
+                  : 'eCommerce-Hrvatska-Member-badge.png';
+                return (
+                  <section className="flex shrink-0 flex-col items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-5 py-4 sm:w-48">
+                    <img src={badgeSrc} alt={badgeAlt} className="h-28 w-28 object-contain" />
+                    <a
+                      href={badgeSrc}
+                      download={fileName}
+                      className="text-xs font-bold uppercase tracking-wide text-primary hover:underline"
+                    >
+                      Preuzmi ovdje
+                    </a>
+                  </section>
+                );
+              })()}
+            </div>
 
             {/* Globalna obavijest administratora — narančasta traka, centrirano, zatvara se na X */}
             {announcement && announcement.content.trim() && !announcementDismissed && (
