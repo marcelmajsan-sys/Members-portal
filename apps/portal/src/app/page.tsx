@@ -562,39 +562,6 @@ export default function PortalHome() {
               </div>
             </Rubrika>
 
-            {/* Rubrika: Safe Shop pristupni podaci — email + lozinka za prijavu na Safe Shop (unosi ih administrator) */}
-            {(profile.safeShopEmail || profile.safeShopPassword) && (
-              <Rubrika
-                title="Safe Shop pristupni podaci"
-                subtitle="Podaci za prijavu na Safe Shop"
-                icon="🛡️"
-                accent="emerald"
-                meta={<span className="rounded-full bg-success-light px-2.5 py-0.5 text-[11px] font-medium text-success">Dostupno</span>}
-              >
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Info label="Email za prijavu" value={profile.safeShopEmail || '—'} />
-                  <div>
-                    <p className="text-xs text-gray-500">Lozinka za prijavu</p>
-                    {profile.safeShopPassword ? (
-                      <div className="mt-0.5 flex items-center gap-2">
-                        <span className="font-medium text-gray-900">
-                          {showSafeShopPw ? profile.safeShopPassword : '••••••••'}
-                        </span>
-                        <button
-                          onClick={() => setShowSafeShopPw((v) => !v)}
-                          className="text-xs font-medium text-emerald-700 hover:text-emerald-900"
-                        >
-                          {showSafeShopPw ? 'Sakrij' : 'Prikaži'}
-                        </button>
-                      </div>
-                    ) : (
-                      <p className="mt-0.5 font-medium text-gray-900">—</p>
-                    )}
-                  </div>
-                </div>
-              </Rubrika>
-            )}
-
             {/* Rubrika: Benefiti člana (npr. Premium: eCommerce Akademija / PR objave) */}
             {perks && perks.available.length + perks.claimed.length > 0 && (
               <Rubrika
@@ -644,9 +611,16 @@ export default function PortalHome() {
               />
             )}
 
-            {/* Rubrika: Safe Shop — vidljivo svim web trgovcima */}
-            {profile.memberType === 'WEB_TRADER' && (
-              <Rubrika title="Safe Shop" icon="🛡️" accent="emerald">
+            {/* Rubrika: Safe Shop — info za web trgovce + pristupni podaci (email/lozinka) kad postoje */}
+            {(profile.memberType === 'WEB_TRADER' || profile.safeShopEmail || profile.safeShopPassword) && (
+              <Rubrika
+                title="Safe Shop"
+                icon="🛡️"
+                accent="emerald"
+                meta={(profile.safeShopEmail || profile.safeShopPassword)
+                  ? <span className="rounded-full bg-success-light px-2.5 py-0.5 text-[11px] font-medium text-success">Dostupno</span>
+                  : undefined}
+              >
                 <p className="text-sm leading-relaxed text-gray-600">
                   Pokažite kupcima da vam mogu vjerovati i prikažite Safe Shop oznaku povjerenja na svom
                   webshopu! Svi certificirani webshopovi imaju mogućnost automatskog prikupljanja recenzija
@@ -660,6 +634,34 @@ export default function PortalHome() {
                     Preuzmi Safe Shop upute za korištenje ovdje.
                   </a>
                 </p>
+
+                {/* Pristupni podaci — email + lozinka za prijavu na Safe Shop (unosi ih administrator) */}
+                {(profile.safeShopEmail || profile.safeShopPassword) && (
+                  <div className="mt-5 border-t border-gray-100 pt-5">
+                    <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Pristupni podaci za prijavu</p>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <Info label="Email za prijavu" value={profile.safeShopEmail || '—'} />
+                      <div>
+                        <p className="text-xs text-gray-500">Lozinka za prijavu</p>
+                        {profile.safeShopPassword ? (
+                          <div className="mt-0.5 flex items-center gap-2">
+                            <span className="font-medium text-gray-900">
+                              {showSafeShopPw ? profile.safeShopPassword : '••••••••'}
+                            </span>
+                            <button
+                              onClick={() => setShowSafeShopPw((v) => !v)}
+                              className="text-xs font-medium text-emerald-700 hover:text-emerald-900"
+                            >
+                              {showSafeShopPw ? 'Sakrij' : 'Prikaži'}
+                            </button>
+                          </div>
+                        ) : (
+                          <p className="mt-0.5 font-medium text-gray-900">—</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
               </Rubrika>
             )}
 
