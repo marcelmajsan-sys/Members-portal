@@ -567,24 +567,37 @@ export default function PortalHome() {
               subtitle="research.ecommerce.hr"
               icon="🔬"
             >
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <p className="text-xs text-gray-500">Prijava</p>
-                  <a
-                    href="https://research.ecommerce.hr/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="mt-0.5 block font-medium text-primary underline hover:no-underline"
-                  >
-                    https://research.ecommerce.hr/
-                  </a>
+              {profile.memberTier !== 'FREE' ? (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <div>
+                    <p className="text-xs text-gray-500">Prijava</p>
+                    <a
+                      href="https://research.ecommerce.hr/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-0.5 block font-medium text-primary underline hover:no-underline"
+                    >
+                      https://research.ecommerce.hr/
+                    </a>
+                  </div>
+                  <Info label="Email" value={profile.user.email} />
+                  <div>
+                    <p className="text-xs text-gray-500">Lozinka</p>
+                    <p className="mt-0.5 font-medium text-gray-900">eCommerceHrvatskaResearchPortal!</p>
+                  </div>
                 </div>
-                <Info label="Email" value={profile.user.email} />
-                <div>
-                  <p className="text-xs text-gray-500">Lozinka</p>
-                  <p className="mt-0.5 font-medium text-gray-900">eCommerceHrvatskaResearchPortal!</p>
+              ) : (
+                <div className="rounded-lg border border-gray-100 bg-gray-50 p-4">
+                  <p className="text-sm leading-relaxed text-gray-600">
+                    Pristup istraživanjima Udruge dostupan je punopravnim (Standard) i Premium članovima.
+                    Nadogradite članstvo kako biste dobili pristupne podatke za research portal —{' '}
+                    <a href="mailto:udruga@ecommerce.hr" className="font-medium text-primary underline hover:no-underline">
+                      udruga@ecommerce.hr
+                    </a>
+                    .
+                  </p>
                 </div>
-              </div>
+              )}
             </Rubrika>
 
             {/* Rubrika: Benefiti člana (npr. Premium: eCommerce Akademija / PR objave) */}
