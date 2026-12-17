@@ -181,7 +181,6 @@ export default function PortalHome() {
   // Odabrani webshop za analizu (član s više webshopova na istom članstvu bira koji analizira).
   // Prazno = prvi/zadani (webshop članstva, inače web tvrtke) — isto što API vraća bez parametra.
   const [analysisSite, setAnalysisSite] = useState('');
-  const [showSafeShopPw, setShowSafeShopPw] = useState(false);
   const [perks, setPerks] = useState<Perks | null>(null);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [memberId, setMemberId] = useState<string>('');
@@ -665,25 +664,22 @@ export default function PortalHome() {
                 {(profile.safeShopEmail || profile.safeShopPassword) && (
                   <div className="mt-5 border-t border-gray-100 pt-5">
                     <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-gray-500">Pristupni podaci za prijavu</p>
+                    <div className="mb-4">
+                      <p className="text-xs text-gray-500">Prijava</p>
+                      <a
+                        href="https://safeshop.hr/user/login/"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-0.5 block font-medium text-primary underline hover:no-underline"
+                      >
+                        https://safeshop.hr/user/login/
+                      </a>
+                    </div>
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                       <Info label="Email za prijavu" value={profile.safeShopEmail || '—'} />
                       <div>
                         <p className="text-xs text-gray-500">Lozinka za prijavu</p>
-                        {profile.safeShopPassword ? (
-                          <div className="mt-0.5 flex items-center gap-2">
-                            <span className="font-medium text-gray-900">
-                              {showSafeShopPw ? profile.safeShopPassword : '••••••••'}
-                            </span>
-                            <button
-                              onClick={() => setShowSafeShopPw((v) => !v)}
-                              className="text-xs font-medium text-emerald-700 hover:text-emerald-900"
-                            >
-                              {showSafeShopPw ? 'Sakrij' : 'Prikaži'}
-                            </button>
-                          </div>
-                        ) : (
-                          <p className="mt-0.5 font-medium text-gray-900">—</p>
-                        )}
+                        <p className="mt-0.5 font-medium text-gray-900">{profile.safeShopPassword || '—'}</p>
                       </div>
                     </div>
                   </div>
