@@ -562,6 +562,32 @@ export default function PortalHome() {
               </div>
             </Rubrika>
 
+            {/* Rubrika: Istraživanja udruge — pristupni podaci za research portal */}
+            <Rubrika
+              title="Istraživanja udruge"
+              subtitle="research.ecommerce.hr"
+              icon="🔬"
+            >
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <p className="text-xs text-gray-500">Prijava</p>
+                  <a
+                    href="https://research.ecommerce.hr/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-0.5 block font-medium text-primary underline hover:no-underline"
+                  >
+                    https://research.ecommerce.hr/
+                  </a>
+                </div>
+                <Info label="Email" value={profile.user.email} />
+                <div>
+                  <p className="text-xs text-gray-500">Lozinka</p>
+                  <p className="mt-0.5 font-medium text-gray-900">eCommerceHrvatskaResearchPortal!</p>
+                </div>
+              </div>
+            </Rubrika>
+
             {/* Rubrika: Benefiti člana (npr. Premium: eCommerce Akademija / PR objave) */}
             {perks && perks.available.length + perks.claimed.length > 0 && (
               <Rubrika
