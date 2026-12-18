@@ -122,3 +122,46 @@ export async function provisionResearchPartner(rawEmail: string): Promise<'skipp
     return 'error';
   }
 }
+
+/**
+ * Uklanja "partner" pristup research portalu za zadani email (kad član više nije
+ * punopravni trgovac/nuditelj — downgrade na FREE, PHYSICAL, SUSPENDED/EXPIRED/lead,
+ * ili je član obrisan). Idempotentno i fail-safe.
+ * - Nema `app_users` reda → no-op.
+ * - Red je `admin` → NE dira se (ne brišemo admin račune).
+ * - Red je `partner` → briše se `app_users` red (survey_partners cascade) i `auth.users`
+ *   račun (identities cascade); ništa u EHMI-ju ne referencira auth.users pa je brisanje čisto.
+ */
+export async function deprovisionResearchPartner(rawEmail: string): Promise<'skipped' | 'absent' | 'kept_admin' | 'removed' | 'error'> {
+  const cfg = ehmiConfig();
+  if (!cfg) return 'skipped';
+  const email = (rawEmail || '').trim().toLowerCase();
+  if (!email) return 'skipped';
+  const { base, key } = cfg;
+
+  try {
+    const res = await fetch(
+      `${base}/rest/v1/app_users?email=eq.${encodeURIComponent(email)}&select=user_id,role`,
+      { headers: headers(key) },
+    );
+    if (!res.ok) return 'error';
+    const rows = (await res.json()) as Array<{ user_id: string; role: string }>;
+    if (rows.length === 0) return 'absent';
+    const partner = rows.find((r) => r.role === 'partner');
+    if (!partner) return 'kept_admin';
+
+    // 1) Obriši app_users partner red → survey_partners cascade.
+    const delApp = await fetch(`${base}/rest/v1/app_users?user_id=eq.${partner.user_id}`, {
+      method: 'DELETE',
+      headers: { ...headers(key), Prefer: 'return=minimal' },
+    });
+    if (!delApp.ok) return 'error';
+
+    // 2) Obriši auth.users račun (GoTrue admin) → identities cascade.
+    await fetch(`${base}/auth/v1/admin/users/${partner.user_id}`, { method: 'DELETE', headers: headers(key) });
+
+    return 'removed';
+  } catch {
+    return 'error';
+  }
+}

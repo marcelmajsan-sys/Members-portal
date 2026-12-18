@@ -2,6 +2,7 @@ import { prisma } from '@ecommerce-hr/db';
 import { DomainEvents } from '@ecommerce-hr/shared';
 import { sendEmail } from '@ecommerce-hr/email';
 import { emitEvent } from '../lib/event-bus.js';
+import { syncResearchPartner } from './member.service.js';
 import { logger } from '../utils/logger.js';
 import { resolveTemplate, DEFAULT_TEMPLATES } from '../utils/resolve-template.js';
 
@@ -89,6 +90,8 @@ async function expireOverdueMembers(stats: RenewalStats): Promise<void> {
       where: { id: m.id },
       data: { status: 'ACTIVE', memberTier: 'FREE', expiresAt: null },
     });
+    // Istek = downgrade na FREE → više nije eligible za research portal → ukloni partner login.
+    syncResearchPartner({ id: m.id, userId: m.userId, isLead: m.isLead, status: 'ACTIVE', memberType: m.memberType, memberTier: 'FREE', user: { email: m.user.email } });
     await prisma.notification.create({
       data: {
         userId: m.userId,

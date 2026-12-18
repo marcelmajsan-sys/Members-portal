@@ -3,26 +3,41 @@ import { prisma, Prisma, type Member, type MemberType, type MemberStatus, type M
 import { getMembershipPrice, getMembershipBenefits, isTierAvailable } from '../config/membership.js';
 import { hashPassword } from './auth.service.js';
 import { notifyStaff } from './notification.service.js';
-import { provisionResearchPartner } from './research-portal.service.js';
+import { provisionResearchPartner, deprovisionResearchPartner } from './research-portal.service.js';
 
 // Research portal login dobivaju samo punopravni TRGOVCI i NUDITELJI (WEB_TRADER /
 // SERVICE_PROVIDER): nije lead, status ACTIVE, tier STANDARD/PREMIUM. Fizičke osobe
-// (PHYSICAL) NEMAJU pristup research portalu — i kad su STANDARD. Fire-and-forget:
-// provisioning je idempotentan i fail-safe (guta greške), pa ne smije blokirati ni
-// srušiti mutaciju člana.
-export function syncResearchPartner(member: {
-  isLead?: boolean;
-  status: MemberStatus;
-  memberType: MemberType;
-  memberTier: MemberTier;
+// (PHYSICAL) NEMAJU pristup research portalu — i kad su STANDARD.
+type ResearchMember = { isLead?: boolean; status: MemberStatus; memberType: MemberType; memberTier: MemberTier };
+function isResearchEligible(m: ResearchMember): boolean {
+  return !m.isLead && m.status === 'ACTIVE' && m.memberType !== 'PHYSICAL' && m.memberTier !== 'FREE';
+}
+
+// Uskladi research pristup prema stanju člana. Dvosmjerno: eligible → provizioniraj,
+// inače → deprovizioniraj (downgrade na FREE, PHYSICAL, SUSPENDED/EXPIRED/lead). Deprovision
+// se radi SAMO ako korisnik nema niti jedno DRUGO eligible članstvo (isti email može imati
+// više članstava). Fire-and-forget: idempotentno i fail-safe (ne smije srušiti mutaciju).
+export function syncResearchPartner(member: ResearchMember & {
+  id?: string;
+  userId?: string;
   user?: { email?: string | null } | null;
 }): void {
-  if (member.isLead) return;
-  if (member.status !== 'ACTIVE') return;
-  if (member.memberType === 'PHYSICAL') return;
-  if (member.memberTier === 'FREE') return;
   const email = member.user?.email;
-  if (email) void provisionResearchPartner(email);
+  if (!email) return;
+  if (isResearchEligible(member)) {
+    void provisionResearchPartner(email);
+    return;
+  }
+  void (async () => {
+    if (member.userId) {
+      const others = await prisma.member.findMany({
+        where: { userId: member.userId, ...(member.id ? { id: { not: member.id } } : {}) },
+        select: { isLead: true, status: true, memberType: true, memberTier: true },
+      });
+      if (others.some(isResearchEligible)) return; // drugo članstvo i dalje daje pristup
+    }
+    await deprovisionResearchPartner(email);
+  })();
 }
 
 export async function getMemberByUserId(userId: string, memberId?: string): Promise<Member | null> {
@@ -712,7 +727,7 @@ export async function getMemberBenefits(userId: string, memberId?: string) {
 export async function deleteMember(memberId: string) {
   const member = await prisma.member.findUnique({
     where: { id: memberId },
-    select: { id: true, userId: true, user: { select: { role: true } } },
+    select: { id: true, userId: true, user: { select: { role: true, email: true } } },
   });
   if (!member) throw new Error('Member not found');
 
@@ -747,6 +762,20 @@ export async function deleteMember(memberId: string) {
         ]
       : []),
   ]);
+
+  // Research portal: nakon brisanja članstva uskladi pristup prema PREOSTALIM članstvima
+  // (isti email može imati više). Nema eligible preostalog → obriši partner račun na EHMI-ju.
+  const email = member.user.email;
+  if (email) {
+    void (async () => {
+      const remaining = await prisma.member.findMany({
+        where: { userId: member.userId },
+        select: { isLead: true, status: true, memberType: true, memberTier: true },
+      });
+      if (remaining.some(isResearchEligible)) await provisionResearchPartner(email);
+      else await deprovisionResearchPartner(email);
+    })();
+  }
 }
 
 export async function renewMembership(
