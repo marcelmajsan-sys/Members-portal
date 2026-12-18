@@ -567,7 +567,7 @@ export default function PortalHome() {
               subtitle="research.ecommerce.hr"
               icon="🔬"
             >
-              {profile.memberTier !== 'FREE' ? (
+              {profile.memberTier !== 'FREE' && profile.status === 'ACTIVE' ? (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <p className="text-xs text-gray-500">Prijava</p>

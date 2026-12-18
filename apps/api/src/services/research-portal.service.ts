@@ -1,0 +1,101 @@
+import { env } from '../config/env.js';
+
+// Research portal = EHMI Supabase projekt (research.ecommerce.hr). Punopravni članovi
+// (STANDARD/PREMIUM) dobivaju "partner" login s dijeljenom lozinkom — ista koja se prikazuje
+// u portal rubrici "Istraživanja udruge". Provisioning je idempotentan i NIKAD ne baca grešku
+// prema pozivatelju (ne smije srušiti kreiranje člana).
+
+const RESEARCH_PASSWORD = 'eCommerceHrvatskaResearchPortal!';
+
+type AdminUser = { id: string; email?: string | null };
+
+function ehmiConfig(): { base: string; key: string } | null {
+  const url = env.EHMI_SUPABASE_URL;
+  const key = env.EHMI_SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return null;
+  return { base: url.replace(/\/+$/, ''), key };
+}
+
+function headers(key: string): Record<string, string> {
+  return { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
+}
+
+// Pronađi postojećeg auth usera po emailu (GoTrue admin listanje — paginirano).
+async function findAuthUserId(base: string, key: string, email: string): Promise<string | null> {
+  for (let page = 1; page <= 10; page++) {
+    const res = await fetch(`${base}/auth/v1/admin/users?page=${page}&per_page=1000`, { headers: headers(key) });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { users?: AdminUser[] };
+    const users = data.users ?? [];
+    const match = users.find((u) => u.email?.toLowerCase() === email);
+    if (match) return match.id;
+    if (users.length < 1000) break;
+  }
+  return null;
+}
+
+/**
+ * Kreira (ili osigurava) "partner" login na research portalu za zadani email.
+ * - Već povezan partner/admin u `app_users` → no-op (ne diramo postojeće račune).
+ * - Novi auth user → kreira se s dijeljenom lozinkom (email potvrđen) i linka kao partner.
+ * - Postojeći auth user bez partner zapisa → linka se kao partner i postavlja dijeljena lozinka.
+ * Fail-safe: bez EHMI env konfiguracije je no-op; sve greške se gutaju (vraća se status).
+ */
+export async function provisionResearchPartner(rawEmail: string): Promise<'skipped' | 'exists' | 'created' | 'linked' | 'error'> {
+  const cfg = ehmiConfig();
+  if (!cfg) return 'skipped';
+  const email = (rawEmail || '').trim().toLowerCase();
+  if (!email) return 'skipped';
+  const { base, key } = cfg;
+
+  try {
+    // 1) Već proviziran? (admin ili partner) — ne diramo postojeće.
+    const existingRes = await fetch(
+      `${base}/rest/v1/app_users?email=eq.${encodeURIComponent(email)}&select=user_id,role`,
+      { headers: headers(key) },
+    );
+    if (existingRes.ok) {
+      const rows = (await existingRes.json()) as Array<{ user_id: string; role: string }>;
+      if (rows.length > 0) return 'exists';
+    }
+
+    // 2) Kreiraj auth usera s dijeljenom lozinkom (ili dohvati postojećeg).
+    let userId: string | null = null;
+    let created = false;
+    const createRes = await fetch(`${base}/auth/v1/admin/users`, {
+      method: 'POST',
+      headers: headers(key),
+      body: JSON.stringify({ email, password: RESEARCH_PASSWORD, email_confirm: true }),
+    });
+    if (createRes.ok) {
+      const u = (await createRes.json()) as AdminUser;
+      userId = u.id ?? null;
+      created = true;
+    } else if (createRes.status === 422 || createRes.status === 409) {
+      // Email već postoji u auth.users (npr. raniji ispitanik ankete) — dohvati ID i postavi lozinku.
+      userId = await findAuthUserId(base, key, email);
+      if (userId) {
+        await fetch(`${base}/auth/v1/admin/users/${userId}`, {
+          method: 'PUT',
+          headers: headers(key),
+          body: JSON.stringify({ password: RESEARCH_PASSWORD, email_confirm: true }),
+        });
+      }
+    } else {
+      return 'error';
+    }
+    if (!userId) return 'error';
+
+    // 3) Upsert "partner" zapisa u app_users (PK user_id).
+    const upsertRes = await fetch(`${base}/rest/v1/app_users?on_conflict=user_id`, {
+      method: 'POST',
+      headers: { ...headers(key), Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ user_id: userId, email, role: 'partner' }),
+    });
+    if (!upsertRes.ok) return 'error';
+
+    return created ? 'created' : 'linked';
+  } catch {
+    return 'error';
+  }
+}

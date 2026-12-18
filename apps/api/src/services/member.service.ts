@@ -3,6 +3,23 @@ import { prisma, Prisma, type Member, type MemberType, type MemberStatus, type M
 import { getMembershipPrice, getMembershipBenefits, isTierAvailable } from '../config/membership.js';
 import { hashPassword } from './auth.service.js';
 import { notifyStaff } from './notification.service.js';
+import { provisionResearchPartner } from './research-portal.service.js';
+
+// Punopravni član = nije lead, status ACTIVE, tier STANDARD/PREMIUM. Takav član dobiva
+// "partner" login na research portalu (EHMI). Fire-and-forget: provisioning je idempotentan
+// i fail-safe (guta greške), pa ne smije blokirati ni srušiti mutaciju člana.
+function syncResearchPartner(member: {
+  isLead?: boolean;
+  status: MemberStatus;
+  memberTier: MemberTier;
+  user?: { email?: string | null } | null;
+}): void {
+  if (member.isLead) return;
+  if (member.status !== 'ACTIVE') return;
+  if (member.memberTier === 'FREE') return;
+  const email = member.user?.email;
+  if (email) void provisionResearchPartner(email);
+}
 
 export async function getMemberByUserId(userId: string, memberId?: string): Promise<Member | null> {
   return prisma.member.findFirst({
@@ -248,7 +265,7 @@ export async function updateMember(
     promoOstalo: string | null;
   }>,
 ): Promise<Member> {
-  return prisma.member.update({
+  const updated = await prisma.member.update({
     where: { id: memberId },
     data,
     include: {
@@ -264,6 +281,8 @@ export async function updateMember(
       },
     },
   });
+  syncResearchPartner(updated);
+  return updated;
 }
 
 export async function updateMemberTier(
@@ -782,6 +801,8 @@ export async function renewMembership(
   // Produženje mora otključati i login: status→ACTIVE ne dira User.isActive sam po sebi,
   // pa bi obnovljeni član inače ostao zaključan (login-gate) unatoč aktivnom članstvu.
   await prisma.user.update({ where: { id: member.userId }, data: { isActive: true } });
+
+  syncResearchPartner(updatedMember);
 
   return { member: updatedMember, newExpiresAt, amount };
 }
