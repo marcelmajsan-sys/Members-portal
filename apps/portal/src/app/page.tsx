@@ -561,7 +561,9 @@ export default function PortalHome() {
               </div>
             </Rubrika>
 
-            {/* Rubrika: Istraživanja udruge — pristupni podaci za research portal */}
+            {/* Rubrika: Istraživanja udruge — pristupni podaci za research portal.
+                Fizičke osobe (PHYSICAL) nemaju pristup research portalu, pa im se rubrika ne prikazuje. */}
+            {(profile.memberType === 'WEB_TRADER' || profile.memberType === 'SERVICE_PROVIDER') && (
             <Rubrika
               title="Istraživanja udruge"
               subtitle="research.ecommerce.hr"
@@ -599,6 +601,7 @@ export default function PortalHome() {
                 </div>
               )}
             </Rubrika>
+            )}
 
             {/* Rubrika: Benefiti člana (npr. Premium: eCommerce Akademija / PR objave) */}
             {perks && perks.available.length + perks.claimed.length > 0 && (

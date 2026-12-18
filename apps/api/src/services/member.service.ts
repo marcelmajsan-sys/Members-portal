@@ -5,17 +5,21 @@ import { hashPassword } from './auth.service.js';
 import { notifyStaff } from './notification.service.js';
 import { provisionResearchPartner } from './research-portal.service.js';
 
-// Punopravni član = nije lead, status ACTIVE, tier STANDARD/PREMIUM. Takav član dobiva
-// "partner" login na research portalu (EHMI). Fire-and-forget: provisioning je idempotentan
-// i fail-safe (guta greške), pa ne smije blokirati ni srušiti mutaciju člana.
+// Research portal login dobivaju samo punopravni TRGOVCI i NUDITELJI (WEB_TRADER /
+// SERVICE_PROVIDER): nije lead, status ACTIVE, tier STANDARD/PREMIUM. Fizičke osobe
+// (PHYSICAL) NEMAJU pristup research portalu — i kad su STANDARD. Fire-and-forget:
+// provisioning je idempotentan i fail-safe (guta greške), pa ne smije blokirati ni
+// srušiti mutaciju člana.
 function syncResearchPartner(member: {
   isLead?: boolean;
   status: MemberStatus;
+  memberType: MemberType;
   memberTier: MemberTier;
   user?: { email?: string | null } | null;
 }): void {
   if (member.isLead) return;
   if (member.status !== 'ACTIVE') return;
+  if (member.memberType === 'PHYSICAL') return;
   if (member.memberTier === 'FREE') return;
   const email = member.user?.email;
   if (email) void provisionResearchPartner(email);
