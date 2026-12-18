@@ -10,7 +10,7 @@ import { provisionResearchPartner } from './research-portal.service.js';
 // (PHYSICAL) NEMAJU pristup research portalu — i kad su STANDARD. Fire-and-forget:
 // provisioning je idempotentan i fail-safe (guta greške), pa ne smije blokirati ni
 // srušiti mutaciju člana.
-function syncResearchPartner(member: {
+export function syncResearchPartner(member: {
   isLead?: boolean;
   status: MemberStatus;
   memberType: MemberType;

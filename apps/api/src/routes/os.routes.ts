@@ -6,7 +6,7 @@ import { authenticate } from '../middleware/auth.js';
 import { requireRole } from '../middleware/rbac.js';
 import { validate, validateQuery, validateParams } from '../middleware/validate.js';
 import { successResponse, paginatedResponse, errorResponse } from '../utils/api-response.js';
-import { getAllMembers, searchMembers, updateMember, updateMemberTier, deleteMember, renewMembership, adminUpdateMemberProfile, getMemberPerksById, setMemberBenefitUsage, buildMemberWhere, buildMemberOrderBy, type MemberFilters } from '../services/member.service.js';
+import { getAllMembers, searchMembers, updateMember, updateMemberTier, deleteMember, renewMembership, adminUpdateMemberProfile, getMemberPerksById, setMemberBenefitUsage, buildMemberWhere, buildMemberOrderBy, syncResearchPartner, type MemberFilters } from '../services/member.service.js';
 import { getDashboardStats, getDashboardAnalytics, getRecentActivity } from '../services/dashboard.service.js';
 import { createNotification, notifyStaff } from '../services/notification.service.js';
 import { emitEvent } from '../lib/event-bus.js';
@@ -465,6 +465,9 @@ router.post('/members', requireRole('OWNER'), async (req: AuthRequest, res) => {
     // Emit activation event (triggers welcome email automation) — ne za leadove
     if (!isLead) {
       await emitEvent('member.activated', { memberId: member.id, userId: member.userId });
+      // Novi punopravni trgovac/nuditelj (ne-FREE) odmah dobiva research partner login.
+      // Fire-and-forget, idempotentno; guard (tip/tier/status) je u syncResearchPartner.
+      syncResearchPartner(member);
     }
 
     // Inbox: notify staff about the new member/lead (await — serverless freeze nakon odgovora)
