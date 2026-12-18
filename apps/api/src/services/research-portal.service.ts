@@ -20,6 +20,21 @@ function headers(key: string): Record<string, string> {
   return { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' };
 }
 
+// Poveži partnera sa SVIM anketama (survey_partners PK = survey_id,partner_id).
+// Idempotentno (merge-duplicates); svaki poziv re-osigurava pristup i novim anketama.
+async function linkAllSurveys(base: string, key: string, userId: string): Promise<void> {
+  const res = await fetch(`${base}/rest/v1/surveys?select=id`, { headers: headers(key) });
+  if (!res.ok) return;
+  const surveys = (await res.json()) as Array<{ id: string }>;
+  if (surveys.length === 0) return;
+  const rows = surveys.map((s) => ({ survey_id: s.id, partner_id: userId }));
+  await fetch(`${base}/rest/v1/survey_partners?on_conflict=survey_id,partner_id`, {
+    method: 'POST',
+    headers: { ...headers(key), Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify(rows),
+  });
+}
+
 // Pronađi postojećeg auth usera po emailu (GoTrue admin listanje — paginirano).
 async function findAuthUserId(base: string, key: string, email: string): Promise<string | null> {
   for (let page = 1; page <= 10; page++) {
@@ -39,6 +54,7 @@ async function findAuthUserId(base: string, key: string, email: string): Promise
  * - Već povezan partner/admin u `app_users` → no-op (ne diramo postojeće račune).
  * - Novi auth user → kreira se s dijeljenom lozinkom (email potvrđen) i linka kao partner.
  * - Postojeći auth user bez partner zapisa → linka se kao partner i postavlja dijeljena lozinka.
+ * U svim slučajevima (osim skipped/error) partneru se dodjeljuje pristup SVIM anketama.
  * Fail-safe: bez EHMI env konfiguracije je no-op; sve greške se gutaju (vraća se status).
  */
 export async function provisionResearchPartner(rawEmail: string): Promise<'skipped' | 'exists' | 'created' | 'linked' | 'error'> {
@@ -56,7 +72,11 @@ export async function provisionResearchPartner(rawEmail: string): Promise<'skipp
     );
     if (existingRes.ok) {
       const rows = (await existingRes.json()) as Array<{ user_id: string; role: string }>;
-      if (rows.length > 0) return 'exists';
+      if (rows.length > 0) {
+        // Ne diramo postojeći račun (admin/partner), ali svejedno re-osiguramo pristup svim anketama.
+        await linkAllSurveys(base, key, rows[0].user_id);
+        return 'exists';
+      }
     }
 
     // 2) Kreiraj auth usera s dijeljenom lozinkom (ili dohvati postojećeg).
@@ -93,6 +113,9 @@ export async function provisionResearchPartner(rawEmail: string): Promise<'skipp
       body: JSON.stringify({ user_id: userId, email, role: 'partner' }),
     });
     if (!upsertRes.ok) return 'error';
+
+    // 4) Dodijeli pristup svim istraživanjima.
+    await linkAllSurveys(base, key, userId);
 
     return created ? 'created' : 'linked';
   } catch {
